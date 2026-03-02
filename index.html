@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+
+<html lang="hu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Társasjáték AI</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Sans:wght@300;400;500&display=swap');
+:root {
+  --bg: #0f0e0c; --surface: #1a1814; --surface2: #242118;
+  --border: #3a3528; --accent: #d4a843; --accent2: #e8c56a;
+  --text: #f0ead8; --dim: #8a8070; --red: #c0392b; --green: #27ae60;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; min-height: 100vh; }
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 14px; }
+header { text-align: center; padding: 24px 0 0; }
+.logo { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 900; color: var(--accent); }
+.logo span { color: var(--text); }
+.tagline { font-size: 12px; color: var(--dim); letter-spacing: 2px; text-transform: uppercase; margin-top: 4px; }
+
+/* API bar */
+.api-bar { background: var(–surface); border: 1px solid var(–border); border-radius: 12px; padding: 12px 16px; margin: 18px 0 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.api-bar label { font-size: 11px; color: var(–dim); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; }
+.api-bar input { flex: 1; background: var(–bg); border: 1px solid var(–border); border-radius: 8px; padding: 8px 10px; color: var(–text); font-family: monospace; font-size: 13px; min-width: 0; }
+.api-bar input:focus { outline: 1px solid var(–accent); }
+.btn-save { background: var(–accent); color: #000; border: none; border-radius: 8px; padding: 8px 14px; font-weight: 500; font-size: 13px; cursor: pointer; }
+.api-status { font-size: 12px; padding: 3px 10px; border-radius: 20px; font-weight: 500; }
+.api-status.ok { background: rgba(39,174,96,.15); color: var(–green); }
+.api-status.no { background: rgba(192,57,43,.15); color: var(–red); }
+
+/* Tabs */
+.tabs { display: flex; gap: 2px; margin: 20px 0 0; border-bottom: 1px solid var(–border); overflow-x: auto; }
+.tab { padding: 10px 14px; border: none; background: none; color: var(–dim); font-family: ‘DM Sans’, sans-serif; font-size: 13px; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: all .2s; }
+.tab:hover { color: var(–text); }
+.tab.active { color: var(–accent); border-bottom-color: var(–accent); }
+.panel { display: none; padding: 20px 0; }
+.panel.active { display: block; }
+
+/* Common */
+.section-title { font-family: ‘Playfair Display’, serif; font-size: 17px; color: var(–accent); margin-bottom: 12px; }
+.card { background: var(–surface); border: 1px solid var(–border); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+.status-bar { background: var(–surface); border: 1px solid var(–border); border-radius: 10px; padding: 10px 14px; font-size: 12px; color: var(–dim); display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(–dim); flex-shrink: 0; }
+.dot.on { background: var(–green); box-shadow: 0 0 6px var(–green); }
+.dot.spin { background: var(–accent); animation: pulse .8s infinite; }
+@keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.2)} }
+.chat { background: var(–surface); border: 1px solid var(–border); border-radius: 14px; min-height: 220px; max-height: 380px; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.chat::-webkit-scrollbar { width: 3px; }
+.chat::-webkit-scrollbar-thumb { background: var(–border); border-radius: 2px; }
+.msg { max-width: 88%; padding: 10px 13px; border-radius: 12px; font-size: 14px; line-height: 1.5; animation: fadeIn .3s; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+.msg.ai { background: var(–surface2); border: 1px solid var(–border); align-self: flex-start; border-bottom-left-radius: 3px; }
+.msg.user { background: rgba(212,168,67,.12); border: 1px solid rgba(212,168,67,.2); align-self: flex-end; border-bottom-right-radius: 3px; }
+.msg .who { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; color: var(–dim); }
+.msg.ai .who { color: var(–accent); }
+.empty { text-align: center; color: var(–dim); font-size: 13px; margin: auto; padding: 30px 0; }
+.empty .ico { font-size: 32px; margin-bottom: 8px; }
+.input-row { display: flex; gap: 8px; align-items: flex-end; }
+.input-row textarea { flex: 1; background: var(–surface); border: 1px solid var(–border); border-radius: 10px; padding: 10px 12px; color: var(–text); font-family: ‘DM Sans’, sans-serif; font-size: 14px; resize: none; min-height: 42px; max-height: 110px; line-height: 1.4; }
+.input-row textarea:focus { outline: 1px solid var(–accent); }
+.input-row textarea::placeholder { color: var(–dim); }
+.btn-send { background: var(–accent); color: #000; border: none; border-radius: 10px; width: 42px; height: 42px; font-size: 16px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.btn-send:hover { background: var(–accent2); }
+.btn-mic { background: var(–surface); border: 1px solid var(–border); border-radius: 10px; width: 42px; height: 42px; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.btn-mic.on { border-color: var(–red); background: rgba(192,57,43,.15); animation: pulse 1s infinite; }
+.btn-primary { background: var(–accent); color: #000; border: none; border-radius: 10px; padding: 10px 18px; font-family: ‘DM Sans’, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.btn-primary:hover { background: var(–accent2); }
+.divider { height: 1px; background: var(–border); margin: 16px 0; }
+
+/* Upload */
+.upload-zone { border: 2px dashed var(–border); border-radius: 14px; padding: 28px 20px; text-align: center; cursor: pointer; transition: all .2s; background: var(–surface); }
+.upload-zone:hover, .upload-zone.drag { border-color: var(–accent); background: rgba(212,168,67,.04); }
+.upload-zone input { display: none; }
+.file-row { background: var(–surface); border: 1px solid var(–border); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.file-row .name { flex: 1; font-size: 14px; }
+.file-row .size { font-size: 12px; color: var(–dim); }
+.btn-rem { background: none; border: 1px solid var(–border); border-radius: 6px; padding: 4px 10px; color: var(–dim); cursor: pointer; font-size: 12px; }
+
+/* Photo */
+.photo-row { display: flex; gap: 10px; margin-bottom: 10px; }
+.photo-btn { flex: 1; background: var(–surface); border: 1px solid var(–border); border-radius: 12px; padding: 14px 10px; text-align: center; cursor: pointer; transition: all .2s; font-size: 13px; color: var(–dim); }
+.photo-btn:hover { border-color: var(–accent); color: var(–accent); }
+.photo-btn input { display: none; }
+.photo-btn .ico { font-size: 22px; display: block; margin-bottom: 5px; }
+.photo-btn img { width: 100%; height: 70px; object-fit: cover; border-radius: 6px; margin-top: 6px; display: none; }
+
+/* Games list */
+.game-item { background: var(–surface); border: 1px solid var(–border); border-radius: 10px; padding: 12px 14px; display: flex; align-items: center; gap: 10px; cursor: pointer; transition: all .2s; margin-bottom: 8px; }
+.game-item:hover { border-color: var(–accent); }
+.game-item.sel { border-color: var(–accent); background: rgba(212,168,67,.06); }
+.game-item .gname { flex: 1; font-size: 14px; font-weight: 500; }
+.badge { font-size: 11px; background: rgba(212,168,67,.15); color: var(–accent); padding: 2px 8px; border-radius: 20px; }
+
+/* TTS toggle */
+.tts-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(–dim); cursor: pointer; user-select: none; }
+.toggle { width: 34px; height: 18px; background: var(–border); border-radius: 9px; position: relative; transition: background .2s; }
+.toggle::after { content: ‘’; position: absolute; left: 2px; top: 2px; width: 14px; height: 14px; background: #fff; border-radius: 50%; transition: left .2s; }
+.toggle.on { background: var(–accent); }
+.toggle.on::after { left: 18px; }
+
+@media(max-width:560px) { .photo-row { flex-direction: column; } .tabs { font-size: 12px; } }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎲 Társasjáték <span>AI</span></div>
+    <div class="tagline">Mesterséges intelligencia játszótársad</div>
+  </header>
+
+  <div class="api-bar">
+    <label>Gemini API kulcs</label>
+    <input type="password" id="apiKey" placeholder="AIza..." autocomplete="off">
+    <button class="btn-save" onclick="saveKey()">Mentés</button>
+    <span class="api-status no" id="apiSt">Hiányzik</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="go('tanul')">📚 Szabálytanulás</button>
+    <button class="tab" onclick="go('jatek')">🎲 Játék</button>
+    <button class="tab" onclick="go('konyvtar')">📖 Könyvtár</button>
+    <button class="tab" onclick="go('kereses')">🔍 Keresés</button>
+  </div>
+
+  <!-- PANEL: Szabálytanulás -->
+
+  <div class="panel active" id="p-tanul">
+    <div class="section-title">Szabálykönyv betöltése</div>
+
+```
+<div class="card">
+  <div style="font-size:13px;color:var(--dim);margin-bottom:10px;">📝 Játék neve (AI tudásból)</div>
+  <div style="display:flex;gap:8px;">
+    <input type="text" id="nameIn" placeholder="Pl: Pandemic, Catan..." style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 11px;color:var(--text);font-size:14px;font-family:DM Sans,sans-serif;" onkeydown="if(event.key==='Enter')loadByName()">
+    <button class="btn-primary" onclick="loadByName()" style="padding:9px 16px;">Betölt</button>
+  </div>
+</div>
+
+<div class="card">
+  <div style="font-size:13px;color:var(--dim);margin-bottom:10px;">📄 PDF feltöltése</div>
+  <div class="upload-zone" id="uz" onclick="document.getElementById('pdfIn').click()" ondragover="event.preventDefault();this.classList.add('drag')" ondragleave="this.classList.remove('drag')" ondrop="onDrop(event)">
+    <div style="font-size:32px;margin-bottom:8px;">📄</div>
+    <div style="font-size:15px;font-weight:500;margin-bottom:4px;">Húzd ide vagy kattints</div>
+    <div style="font-size:12px;color:var(--dim);">PDF formátum</div>
+    <input type="file" id="pdfIn" accept=".pdf,application/pdf" onchange="onFile(this.files[0])">
+  </div>
+  <div id="fileInfo"></div>
+</div>
+
+<div class="card">
+  <div style="font-size:13px;color:var(--dim);margin-bottom:8px;">📋 Szöveg beillesztése</div>
+  <textarea id="ruleText" placeholder="Másold ide a szabályok szövegét..." style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);font-size:13px;font-family:DM Sans,sans-serif;resize:vertical;min-height:80px;"></textarea>
+  <button class="btn-primary" onclick="loadByText()" style="margin-top:8px;width:100%;justify-content:center;">📚 Betöltés</button>
+</div>
+
+<div class="divider"></div>
+<div class="section-title">Kérdezz a szabályokról</div>
+<div class="status-bar"><div class="dot" id="td"></div><span id="ts">Tölts be egy játékot a kezdéshez</span></div>
+<div class="chat" id="tc"><div class="empty"><div class="ico">🤔</div>Töltsd be a játékot, majd kérdezz!</div></div>
+<div class="input-row">
+  <textarea id="ti" placeholder="Kérdezz a szabályokról..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendLearn()}" oninput="resize(this)"></textarea>
+  <button class="btn-mic" id="tmb" onclick="mic('t')">🎤</button>
+  <button class="btn-send" onclick="sendLearn()">➤</button>
+</div>
+```
+
+  </div>
+
+  <!-- PANEL: Játék -->
+
+  <div class="panel" id="p-jatek">
+    <div class="status-bar"><div class="dot" id="jd"></div><span id="js">Válassz játékot a Könyvtárból!</span></div>
+
+```
+<div class="photo-row">
+  <label class="photo-btn">
+    <span class="ico">🗺️</span>
+    <strong>Tábla fotója</strong><br>
+    <small>Fotózd le a táblát</small>
+    <input type="file" id="boardIn" accept="image/*" capture="environment" onchange="onBoard(this)">
+    <img id="boardPrev">
+  </label>
+  <label class="photo-btn">
+    <span class="ico">🃏</span>
+    <strong>Kártyák fotója</strong><br>
+    <small>AI kártyái</small>
+    <input type="file" id="cardIn" accept="image/*" capture="environment" onchange="onCard(this)">
+    <img id="cardPrev">
+  </label>
+</div>
+
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+  <label class="tts-row" onclick="toggleTTS()"><div class="toggle" id="ttsT"></div> Hangos AI válasz</label>
+  <button class="btn-primary" onclick="aiTurn()">🎲 Te jössz, AI!</button>
+</div>
+
+<div class="chat" id="jc"><div class="empty"><div class="ico">🎲</div>Fotózd le a táblát,<br>majd nyomj <strong>Te jössz, AI!</strong></div></div>
+<div class="input-row">
+  <textarea id="ji" placeholder='Mit csináltál? Pl: "Átmentem Kairóba és gyógyítottam"' rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendGame()}" oninput="resize(this)"></textarea>
+  <button class="btn-mic" id="jmb" onclick="mic('j')">🎤</button>
+  <button class="btn-send" onclick="sendGame()">➤</button>
+</div>
+```
+
+  </div>
+
+  <!-- PANEL: Könyvtár -->
+
+  <div class="panel" id="p-konyvtar">
+    <div class="section-title">Mentett játékok</div>
+    <div id="gameList"><div style="color:var(--dim);font-size:13px;text-align:center;padding:20px;">Még nincs mentett játék.</div></div>
+  </div>
+
+  <!-- PANEL: Keresés -->
+
+  <div class="panel" id="p-kereses">
+    <div class="section-title">🔍 Szabály keresése online</div>
+    <div class="card">
+      <div style="font-size:13px;color:var(--dim);margin-bottom:10px;">Írd be a játék nevét – az AI megkeresi a szabályokat és elmenti!</div>
+      <div style="display:flex;gap:8px;">
+        <input type="text" id="searchIn" placeholder="Pl: Pandemic, Wingspan..." style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:14px;font-family:DM Sans,sans-serif;" onkeydown="if(event.key==='Enter')doSearch()">
+        <button class="btn-primary" onclick="doSearch()" style="padding:10px 18px;">🔍 Keresés</button>
+      </div>
+    </div>
+    <div class="status-bar"><div class="dot" id="sd"></div><span id="ss">Írd be a játék nevét!</span></div>
+    <div class="chat" id="sc"><div class="empty"><div class="ico">🔍</div>AI megkeresi és elmenti a szabályokat!</div></div>
+  </div>
+
+</div>
+
+<script>
+// --- State ---
+let KEY = localStorage.getItem('gk') || '';
+let ruleName = '', ruleText = '';
+let games = JSON.parse(localStorage.getItem('gs') || '[]');
+let lHist = [], gHist = [];
+let board64 = null, card64 = null;
+let ttsOn = false, recog = null, recogTarget = null;
+
+// --- Init ---
+if (KEY) { document.getElementById('apiKey').value = KEY; setSt('apiSt', true); }
+renderGames();
+
+function saveKey() {
+  KEY = document.getElementById('apiKey').value.trim();
+  if (!KEY) return;
+  localStorage.setItem('gk', KEY);
+  setSt('apiSt', true);
+}
+function setSt(id, ok) {
+  const el = document.getElementById(id);
+  if (id === 'apiSt') { el.textContent = ok ? 'Aktív ✓' : 'Hiányzik'; el.className = 'api-status ' + (ok ? 'ok' : 'no'); }
+}
+
+function go(name) {
+  const names = ['tanul','jatek','konyvtar','kereses'];
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', names[i] === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('p-' + name).classList.add('active');
+}
+
+function resize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 110) + 'px'; }
+
+// --- File upload ---
+function onDrop(e) { e.preventDefault(); document.getElementById('uz').classList.remove('drag'); onFile(e.dataTransfer.files[0]); }
+
+async function onFile(file) {
+  if (!file) return;
+  if (!KEY) { setStatus('td','ts','', '⚠️ Először add meg az API kulcsot!'); return; }
+  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    setStatus('td','ts','', '⚠️ Csak PDF fájl támogatott!'); return;
+  }
+  ruleName = file.name.replace(/\.[^.]+$/, '');
+  showFileInfo(file);
+  setStatus('td','ts','spin', 'PDF szövegének kinyerése...');
+  try {
+    const buf = await file.arrayBuffer();
+    const text = await pdfToText(buf);
+    if (!text || text.length < 30) { setStatus('td','ts','', '⚠️ Nem sikerült szöveget kinyerni!'); return; }
+    ruleText = text.slice(0, 25000);
+    setStatus('td','ts','spin', 'AI elemzi a szabályokat...');
+    await initLearn();
+  } catch(e) { setStatus('td','ts','', '⚠️ Hiba: ' + e.message); }
+}
+
+function showFileInfo(file) {
+  const sz = file.size > 1048576 ? (file.size/1048576).toFixed(1)+' MB' : Math.round(file.size/1024)+' KB';
+  document.getElementById('fileInfo').innerHTML = `<div class="file-row"><span style="font-size:20px;">📄</span><div><div class="name">${file.name}</div><div class="size">${sz}</div></div><button class="btn-rem" onclick="clearFile()">Töröl</button></div>`;
+}
+function clearFile() { document.getElementById('fileInfo').innerHTML = ''; ruleText = ''; ruleName = ''; }
+
+async function pdfToText(buf) {
+  if (!window.pdfjsLib) {
+    await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  const pdf = await window.pdfjsLib.getDocument({data: buf}).promise;
+  let txt = '';
+  const max = Math.min(pdf.numPages, 35);
+  for (let i = 1; i <= max; i++) {
+    const pg = await pdf.getPage(i);
+    const ct = await pg.getTextContent();
+    txt += ct.items.map(x => x.str).join(' ') + '\n';
+    setStatus('td','ts','spin', `Oldalak feldolgozása: ${i}/${max}...`);
+  }
+  return txt;
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+
+// --- Load by name ---
+async function loadByName() {
+  const n = document.getElementById('nameIn').value.trim();
+  if (!n) return;
+  if (!KEY) { setStatus('td','ts','', '⚠️ Add meg az API kulcsot!'); return; }
+  ruleName = n;
+  ruleText = `Játék neve: ${n}. Használd a saját tudásodat!`;
+  setStatus('td','ts','spin', `"${n}" betöltése...`);
+  await initLearn();
+}
+
+// --- Load by text ---
+async function loadByText() {
+  const t = document.getElementById('ruleText').value.trim();
+  const n = document.getElementById('nameIn').value.trim() || 'Ismeretlen játék';
+  if (!t) { setStatus('td','ts','', '⚠️ Írd be a szabályokat!'); return; }
+  if (!KEY) { setStatus('td','ts','', '⚠️ Add meg az API kulcsot!'); return; }
+  ruleName = n; ruleText = t.slice(0, 25000);
+  setStatus('td','ts','spin', 'Betöltés...');
+  await initLearn();
+}
+
+// --- Init learn chat ---
+async function initLearn() {
+  lHist = [];
+  const el = document.getElementById('tc');
+  el.innerHTML = '';
+  const prompt = `A társasjáték neve: "${ruleName}".\n\n${ruleText}\n\nKöszöntsd a játékost magyarul, mondd el hogy készen állsz segíteni a szabályokban, és adj rövid 2-3 mondatos összefoglalót a játékról! Légy barátságos!`;
+  lHist.push({role:'user', parts:[{text: prompt}]});
+  const resp = await callAI(lHist);
+  if (resp) {
+    addMsg(el, resp, 'ai');
+    lHist.push({role:'model', parts:[{text: resp}]});
+    saveGame(ruleName, ruleText);
+    setStatus('td','ts','on', `"${ruleName}" betöltve!`);
+  }
+}
+
+async function sendLearn() {
+  const inp = document.getElementById('ti');
+  const txt = inp.value.trim();
+  if (!txt || !ruleText) return;
+  inp.value = ''; resize(inp);
+  const el = document.getElementById('tc');
+  addMsg(el, txt, 'user');
+  setStatus('td','ts','spin', 'Gondolkodik...');
+  const sys = `Te egy társasjáték szabály-szakértő vagy. Játék: "${ruleName}". Mindig magyarul válaszolj, tömören.`;
+  lHist.push({role:'user', parts:[{text: txt}]});
+  const resp = await callAI(lHist, sys);
+  if (resp) {
+    addMsg(el, resp, 'ai');
+    lHist.push({role:'model', parts:[{text: resp}]});
+    setStatus('td','ts','on', 'Kész');
+    if (ttsOn) speak(resp);
+  }
+}
+
+// --- Game panel ---
+function onBoard(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    board64 = e.target.result.split(',')[1];
+    const img = document.getElementById('boardPrev');
+    img.src = e.target.result; img.style.display = 'block';
+    setStatus('jd','js','on', 'Tábla fotó kész ✓');
+  };
+  r.readAsDataURL(f);
+}
+
+function onCard(inp) {
+  const f = inp.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = e => {
+    card64 = e.target.result.split(',')[1];
+    const img = document.getElementById('cardPrev');
+    img.src = e.target.result; img.style.display = 'block';
+  };
+  r.readAsDataURL(f);
+}
+
+async function aiTurn() {
+  if (!KEY) { setStatus('jd','js','', '⚠️ Add meg az API kulcsot!'); return; }
+  if (!ruleText) { setStatus('jd','js','', '⚠️ Előbb tölts be egy játékot!'); return; }
+  const el = document.getElementById('jc');
+  addMsg(el, 'Te jössz, AI! 🎲', 'user');
+  setStatus('jd','js','spin', 'AI dönt...');
+  const sys = `Te egy "${ruleName}" játékban vagy AI játékos. Ismered a szabályokat. Kooperatív játékban stratégikusan segítesz nyerni. Mondd meg konkrétan mit lépsz. Magyarul, max 3-4 mondatban.`;
+  const parts = buildParts('Döntsd el mit csinálsz a következő körben!');
+  gHist.push({role:'user', parts});
+  const resp = await callAI(gHist, sys);
+  if (resp) {
+    addMsg(el, resp, 'ai');
+    gHist.push({role:'model', parts:[{text: resp}]});
+    setStatus('jd','js','on', 'Várom a lépésedet...');
+    if (ttsOn) speak(resp);
+    board64 = null; card64 = null;
+  }
+}
+
+async function sendGame() {
+  const inp = document.getElementById('ji');
+  const txt = inp.value.trim(); if (!txt) return;
+  if (!KEY) { setStatus('jd','js','', '⚠️ Add meg az API kulcsot!'); return; }
+  inp.value = ''; resize(inp);
+  const el = document.getElementById('jc');
+  addMsg(el, txt, 'user');
+  setStatus('jd','js','spin', 'AI válaszol...');
+  const sys = `Te egy "${ruleName}" játékban vagy AI játékos. Ismered a szabályokat. Magyarul, tömören válaszolj.`;
+  const parts = buildParts(txt);
+  gHist.push({role:'user', parts});
+  const resp = await callAI(gHist, sys);
+  if (resp) {
+    addMsg(el, resp, 'ai');
+    gHist.push({role:'model', parts:[{text: resp}]});
+    setStatus('jd','js','on', 'Folyamatban...');
+    if (ttsOn) speak(resp);
+    board64 = null; card64 = null;
+  }
+}
+
+function buildParts(txt) {
+  const p = [];
+  if (board64) { p.push({inlineData:{mimeType:'image/jpeg',data:board64}}); p.push({text:'[Tábla képe]'}); }
+  if (card64) { p.push({inlineData:{mimeType:'image/jpeg',data:card64}}); p.push({text:'[Kártyák képe]'}); }
+  p.push({text: txt});
+  return p;
+}
+
+// --- Search ---
+async function doSearch() {
+  const name = document.getElementById('searchIn').value.trim();
+  if (!name) { setStatus('sd','ss','', '⚠️ Írd be a játék nevét!'); return; }
+  if (!KEY) { setStatus('sd','ss','', '⚠️ Add meg az API kulcsot!'); return; }
+  const el = document.getElementById('sc');
+  el.innerHTML = '';
+  setStatus('sd','ss','spin', `"${name}" keresése...`);
+  const prompt = `Foglald össze részletesen a "${name}" társasjáték teljes szabályát magyarul: a játék célja, felállítás, játékmenet, lehetséges akciók, győzelem/vesztés feltételek, speciális szabályok. Legyen átfogó!`;
+  const hist = [{role:'user', parts:[{text: prompt}]}];
+  const resp = await callAI(hist);
+  if (resp) {
+    addMsg(el, resp, 'ai');
+    ruleName = name; ruleText = resp;
+    saveGame(name, resp);
+    setStatus('sd','ss','on', `✅ "${name}" megtalálva és elmentve!`);
+    const div = document.createElement('div');
+    div.style.cssText = 'text-align:center;padding:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;';
+    div.innerHTML = `<button class="btn-primary" onclick="go('tanul')">📚 Szabálytanulás</button><button class="btn-primary" style="background:var(--surface);color:var(--text);border:1px solid var(--border);" onclick="go('jatek')">🎲 Játék</button>`;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+  }
+}
+
+// --- Library ---
+function saveGame(name, text) {
+  const i = games.findIndex(g => g.name === name);
+  const g = {name, text, date: new Date().toLocaleDateString('hu-HU')};
+  if (i >= 0) games[i] = g; else games.push(g);
+  localStorage.setItem('gs', JSON.stringify(games));
+  renderGames();
+}
+
+function renderGames() {
+  const el = document.getElementById('gameList');
+  if (!games.length) { el.innerHTML = '<div style="color:var(--dim);font-size:13px;text-align:center;padding:20px;">Még nincs mentett játék.</div>'; return; }
+  el.innerHTML = games.map((g,i) => `
+    <div class="game-item" onclick="selectGame(${i})">
+      <span style="font-size:22px;">🎲</span>
+      <div class="gname">${g.name}</div>
+      <span class="badge">${g.date}</span>
+      <button onclick="event.stopPropagation();delGame(${i})" style="background:none;border:none;color:var(--dim);cursor:pointer;font-size:16px;">🗑</button>
+    </div>`).join('');
+}
+
+function selectGame(i) {
+  const g = games[i];
+  ruleName = g.name; ruleText = g.text;
+  setStatus('jd','js','on', `"${g.name}" aktív – fotózd le a táblát!`);
+  gHist = [];
+  const el = document.getElementById('jc');
+  el.innerHTML = '';
+  addMsg(el, `"${g.name}" betöltve! Fotózd le a táblát és a kártyákat, majd nyomj Te jössz, AI!`, 'ai');
+  go('jatek');
+}
+
+function delGame(i) {
+  games.splice(i, 1);
+  localStorage.setItem('gs', JSON.stringify(games));
+  renderGames();
+}
+
+// --- Gemini API ---
+async function callAI(hist, sys) {
+  if (!KEY) { return null; }
+  try {
+    const body = { contents: hist, generationConfig: { maxOutputTokens: 1500, temperature: 0.7 } };
+    if (sys) body.system_instruction = { parts: [{text: sys}] };
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${KEY}`, {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (d.error) { setErr(d.error.message); return null; }
+    return d.candidates?.[0]?.content?.parts?.[0]?.text || null;
+  } catch(e) { setErr('Hálózati hiba: ' + e.message); return null; }
+}
+
+function setErr(msg) {
+  ['td','ts','jd','js','sd','ss'].forEach((id,i) => { if(i%2===1) document.getElementById(id).textContent = '⚠️ ' + msg; else { try{document.getElementById(id).className='dot';}catch(e){} } });
+}
+
+// --- UI helpers ---
+function addMsg(container, text, role) {
+  const e = container.querySelector('.empty');
+  if (e) e.remove();
+  const d = document.createElement('div');
+  d.className = `msg ${role}`;
+  d.innerHTML = `<div class="who">${role==='ai'?'🎲 AI':'👤 Te'}</div>${esc(text)}`;
+  container.appendChild(d);
+  container.scrollTop = container.scrollHeight;
+}
+function esc(t) { return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+function setStatus(dotId, txtId, type, txt) {
+  document.getElementById(dotId).className = 'dot ' + type;
+  document.getElementById(txtId).textContent = txt;
+}
+
+// --- TTS ---
+function toggleTTS() { ttsOn = !ttsOn; document.getElementById('ttsT').className = 'toggle' + (ttsOn ? ' on' : ''); }
+function speak(t) { if (!window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang='hu-HU'; speechSynthesis.speak(u); }
+
+// --- Mic ---
+function mic(target) {
+  const btnId = target==='t' ? 'tmb' : 'jmb';
+  const inpId = target==='t' ? 'ti' : 'ji';
+  const btn = document.getElementById(btnId);
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) { alert('Hangfelismerés csak Chrome-ban működik!'); return; }
+  if (recog && recogTarget === target) { recog.stop(); btn.classList.remove('on'); recogTarget = null; return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recog = new SR(); recog.lang='hu-HU'; recog.continuous=false; recog.interimResults=false;
+  recog.onresult = e => { document.getElementById(inpId).value = e.results[0][0].transcript; resize(document.getElementById(inpId)); };
+  recog.onend = () => { btn.classList.remove('on'); recogTarget=null; const v=document.getElementById(inpId).value.trim(); if(v){target==='t'?sendLearn():sendGame();} };
+  recog.onerror = () => { btn.classList.remove('on'); recogTarget=null; };
+  recog.start(); btn.classList.add('on'); recogTarget=target;
+}
+</script>
+
+</body>
+</html>
